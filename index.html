@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>あなたにぴったりの勉強法診断</title>
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #4A90E2;
+            --bg-color: #E3F2FD;
+            --white: #ffffff;
+            --text-color: #333;
+        }
+
+        body {
+            font-family: 'M PLUS Rounded 1c', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        #app {
+            background: var(--white);
+            width: 90%;
+            max-width: 500px;
+            padding: 2rem;
+            border-radius: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+
+        .btn {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 50px;
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: transform 0.2s;
+            margin-top: 20px;
+            width: 100%;
+        }
+
+        .btn:active { transform: scale(0.95); }
+
+        .question-card { display: none; }
+        .active { display: block; }
+
+        .option-btn {
+            background: #f0f7ff;
+            border: 2px solid var(--primary-color);
+            color: var(--primary-color);
+            margin: 10px 0;
+            font-weight: bold;
+        }
+
+        .option-btn:hover {
+            background: var(--primary-color);
+            color: white;
+        }
+
+        .result-icon { font-size: 4rem; margin-bottom: 1rem; }
+        .loading { font-size: 0.9rem; color: #888; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <div id="start-screen" class="question-card active">
+        <h1>🔍 ぴったりの勉強法診断</h1>
+        <p>あなたの性格やスタイルから、最適な勉強法を見つけます！</p>
+        <button class="btn" onclick="startQuiz()">診断を始める</button>
+    </div>
+
+    <div id="quiz-screen" class="question-card">
+        <p id="question-number">第 1 問 / 10</p>
+        <h2 id="question-text">質問内容</h2>
+        <button class="btn option-btn" onclick="answer(true)">あてはまる</button>
+        <button class="btn option-btn" onclick="answer(false)">あてはまらない</button>
+    </div>
+
+    <div id="result-screen" class="question-card">
+        <div class="result-icon" id="result-icon"></div>
+        <h2 id="result-type">診断結果</h2>
+        <p id="result-desc"></p>
+        <div style="text-align: left; background: #f9f9f9; padding: 15px; border-radius: 10px;">
+            <strong>💡 おすすめ勉強法:</strong>
+            <ul id="result-methods"></ul>
+        </div>
+        <button class="btn" onclick="location.reload()">もう一度診断する</button>
+        <p id="status-msg" class="loading">データを送信中...</p>
+    </div>
+</div>
+
+<script>
+    // ⚙️ 設定（自分のGASのURLに書き換えてください）
+    const GAS_URL = 'https://script.google.com/macros/s/AKfycbwZLrZawv9XkhzljecRF95KGMR5BIEMWuM9HmQpWkAjm10BbSTNdC4q_Gh5AkVgTXcgsw/exec';
+
+    const questions = [
+        { text: "教科書の図やイラストに目が止まることが多い", type: "visual" },
+        { text: "カラーペンやマーカーを使ってノートを取るのが好き", type: "visual" },
+        { text: "授業を聞いているだけで内容がスッと入ってくることが多い", type: "auditory" },
+        { text: "音読すると内容を覚えやすいと感じる", type: "auditory" },
+        { text: "実際に手を動かしてやってみることで理解できることが多い", type: "kinesthetic" },
+        { text: "体験したことや実験の内容はよく覚えている", type: "kinesthetic" },
+        { text: "教科書や参考書を読んで自分でまとめるのが好き", type: "readwrite" },
+        { text: "文章を箇条書きやリストに整理するのが得意", type: "readwrite" },
+        { text: "「なぜそうなるのか」理由がわかると納得できる", type: "logical" },
+        { text: "仕組みや原理から理解しようとする方だ", type: "logical" }
+    ];
+
+    const types = {
+        visual: { name: "視覚型学習者", icon: "👁️", desc: "図やグラフで理解するのが得意。カラフルなノートを作るのがおすすめ！", methods: ["マインドマップを使って情報を整理しよう", "カラーペンで重要な箇所を色分けするのが効果的", "YouTube動画や図解を積極的に活用しよう"] },
+        auditory: { name: "聴覚型学習者", icon: "🎧", desc: "聞いて理解するのが得意。音読や講義形式がおすすめ！", methods: ["声に出して読む「音読勉強法」が効果的", "友達に説明することで理解が深まる", "軽いBGMをかけながら勉強すると集中しやすい"] },
+        kinesthetic: { name: "体験型学習者", icon: "✍️", desc: "実際に書いたり体を動かしたりすることで理解が深まるタイプ。反復練習や実験が向いています！", methods: ["何度も書いて覚える「反復書き取り」が効果的", "実験や体験型の学習に積極的に参加しよう", "ポモドーロ法（25分集中+5分休憩）で集中力UP"] },
+        readwrite: { name: "読み書き型学習者", icon: "📖", desc: "文章を読んで整理することが得意。ノートにまとめることで理解が深まるタイプです。", methods: ["丁寧にノートを取り、自分の言葉でまとめ直そう", "箇条書きやリストで情報を整理するのが効果的", "問題を自分で作って解く「自作問題法」がおすすめ"] },
+        logical: { name: "論理型学習者", icon: "🧩", desc: "理由や仕組みから理解するのが得意。「なぜ？」を追求することで力を発揮するタイプです。", methods: ["「なぜそうなるのか」を徹底的に調べてみよう", "原理・原則から覚えることで応用力がつく", "問題を解く前に「解法の流れ」を考える習慣をつけよう"] }
+    };
+
+    let currentIdx = 0;
+    let scores = { visual: 0, auditory: 0, kinesthetic: 0, readwrite: 0, logical: 0 };
+
+    function startQuiz() {
+        document.getElementById('start-screen').classList.remove('active');
+        document.getElementById('quiz-screen').classList.add('active');
+        showQuestion();
+    }
+
+    function showQuestion() {
+        document.getElementById('question-number').innerText = `第 ${currentIdx + 1} 問 / ${questions.length}`;
+        document.getElementById('question-text').innerText = questions[currentIdx].text;
+    }
+
+    function answer(isYes) {
+        if (isYes) scores[questions[currentIdx].type]++;
+        currentIdx++;
+        if (currentIdx < questions.length) {
+            showQuestion();
+        } else {
+            showResult();
+        }
+    }
+
+    async function showResult() {
+        document.getElementById('quiz-screen').classList.remove('active');
+        document.getElementById('result-screen').classList.add('active');
+
+        // 最高スコアのタイプを特定
+        const bestTypeKey = Object.keys(scores).reduce((a, b) => scores[a] > scores[b] ? a : b);
+        const result = types[bestTypeKey];
+
+        // 結果表示
+        document.getElementById('result-icon').innerText = result.icon;
+        document.getElementById('result-type').innerText = result.name;
+        document.getElementById('result-desc').innerText = result.desc;
+        const methodsList = document.getElementById('result-methods');
+        result.methods.forEach(m => {
+            let li = document.createElement('li');
+            li.innerText = m;
+            methodsList.appendChild(li);
+        });
+
+        // データ送信
+        await sendData(result.name);
+    }
+
+    async function sendData(typeName) {
+        try {
+            // おおよその地域とデバイス情報を取得
+            const geoRes = await fetch('https://ipapi.co/json/').then(r => r.json());
+            const payload = {
+                timestamp: new Date().toLocaleString('ja-JP'),
+                resultType: typeName,
+                scores: scores,
+                location: `${geoRes.region} ${geoRes.city}`,
+                device: {
+                    os: navigator.platform,
+                    browser: navigator.userAgent.includes("Mobile") ? "スマホ" : "PC"
+                }
+            };
+
+            const formData = new URLSearchParams();
+            formData.append('data', JSON.stringify(payload));
+
+            await fetch(GAS_URL, {
+                method: 'POST',
+                mode: 'no-cors',
+                body: formData
+            });
+            document.getElementById('status-msg').innerText = "✅ データが記録されました";
+        } catch (e) {
+            document.getElementById('status-msg').innerText = "⚠️ 記録に失敗しましたが結果は正解です";
+        }
+    }
+</script>
+
+</body>
+</html>
